@@ -157,8 +157,8 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 const toast=(t)=>{const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
 let LST=[],POI=[],stn={},COM=null;
 const map=L.map('map',{zoomSnap:.5}).setView([-33.481,-70.612],14);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19,attribution:'© OpenStreetMap · © CARTO'}).addTo(map);
-map.attributionControl.setPrefix('').addAttribution('Lugares © OpenStreetMap · ICVU 2025 CChC–IEUT UC');
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© colaboradores de OpenStreetMap'}).addTo(map);
+map.attributionControl.setPrefix('').addAttribution('ICVU 2025 CChC–IEUT UC');
 const G={C:L.layerGroup().addTo(map),T:L.layerGroup().addTo(map)};for(const c of 'SFMPH')G[c]=L.layerGroup();
 const labels=[];
 fetch('comunas.json').then(r=>r.json()).then(g=>{COM=g;
