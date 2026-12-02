@@ -210,8 +210,8 @@ const load=async(silent)=>{const b=document.getElementById('ref');b.disabled=tru
 const stamp=()=>{if(!lastLoad)return;const m=Math.round((Date.now()-lastLoad)/60000);document.getElementById('upd').textContent='Hoja leída '+(m<1?'recién':'hace '+m+' min')};
 setInterval(stamp,30000);
 const askKey=()=>new Promise(res=>{const m=document.getElementById('mk'),i=document.getElementById('mki');m.classList.add('on');i.value='';i.focus();const done=v=>{m.classList.remove('on');ok.onclick=cc.onclick=null;res(v)};const ok=document.getElementById('mko'),cc=document.getElementById('mkc');ok.onclick=()=>{const v=i.value.trim();if(v){ls.set('claveDep',v)}done(v||null)};cc.onclick=()=>done(null);i.onkeydown=e=>{if(e.key==='Enter')ok.click();if(e.key==='Escape')cc.click()}});
-const save=async(d,accion,valor,undo)=>{let clave=ls.get('claveDep');if(!clave)clave=await askKey();if(!clave){undo();toast('Sin clave no se guardan cambios');return false}
- try{const r=await fetch(API,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave,accion,id:d.id,valor})});const j=await r.json();if(!j.ok){if(/clave/i.test(j.error||''))ls.set('claveDep','');throw new Error(j.error)}toast('Guardado en la hoja');return true}catch(e){undo();toast('No se guardó: '+e.message);return false}};
+const save=async(d,accion,valor,undo)=>{
+ try{const r=await fetch(API,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({accion,id:d.id,valor})});const j=await r.json();if(!j.ok)throw new Error(j.error);toast('Guardado en la hoja');return true}catch(e){undo();toast('No se guardó: '+e.message);return false}};
 const setEstado=async(i,val)=>{const d=LST[i];const prev=d.estado;d.estado=(prev===val&&val!=='Nuevo')?'Nuevo':val;render();if(document.getElementById('det').classList.contains('open')&&openI===i)openDet(i,true);
  const ok=await save(d,'estado',d.estado,()=>{d.estado=prev;render();if(openI===i)openDet(i,true)});if(ok&&d.estado==='Descartado')toast('Descartado. Lo puedes recuperar en Mostrar > Descartados')};
 const list=document.getElementById('list');
