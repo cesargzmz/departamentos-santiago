@@ -94,7 +94,7 @@ textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:1
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .cta{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:10px;background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;font-weight:800;text-decoration:none}
 .cta.sec{background:#fff;color:var(--ink);border:1px solid var(--ink)}
-.pop{font:14px/1.35 Archivo,sans-serif;min-width:200px}.pop b{font-size:15px}.pop .zn{font-size:13px}.pop a{color:var(--acc);font-weight:800}
+.pop{font:14px/1.35 Archivo,sans-serif;min-width:210px}.pact{display:flex;gap:6px;margin:8px 0 6px}.pb{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:38px;border-radius:8px;border:1px solid var(--ink);background:#fff;color:var(--ink)!important;font:700 13px Archivo,sans-serif;cursor:pointer;text-decoration:none}.pb.pri{background:linear-gradient(90deg,var(--acc),var(--acc2));border-color:transparent;color:#fff!important}.pop b{font-size:15px}.pop .zn{font-size:13px}.pop a{color:var(--acc);font-weight:800}
 .leaflet-popup-content-wrapper{border-radius:12px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;z-index:3000;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1}
@@ -195,8 +195,8 @@ const card=d=>{const lv=LV[d.icvu];return `<article class="card${d.estado==='Des
 const render=()=>{const v=view();document.getElementById('cnt').textContent=v.length+' de '+LST.length;
  document.getElementById('list').innerHTML=(v.length?v.map(card).join(''):'<p class="empty">Ningún departamento cumple los filtros.</p>')+`<p class="foot">Datos de la hoja Búsqueda de departamento · Santiago (Portal Inmobiliario, Yapo y TOCTOC). Lugares de OpenStreetMap. Tiempos estimados: caminata a 4,8 km/h, espera de 3 min, 2 min por estación y 5 min desde Metro San Joaquín.</p>`;
  const vs=new Set(v.map(d=>d.i));LST.forEach(d=>{const m=mk[d.i];if(!m)return;const on=vs.has(d.i);if(on&&!map.hasLayer(m))m.addTo(map);if(!on&&map.hasLayer(m))map.removeLayer(m);const e=document.getElementById('pin'+d.i);if(e)e.className='pill '+d.estado})};
-const drawPins=()=>{Object.values(mk).forEach(m=>map.removeLayer(m));mk={};LST.forEach(d=>{mk[d.i]=L.marker(d.ll,{icon:L.divIcon({className:'',html:`<span class="pill ${esc(d.estado)}" id="pin${d.i}">${kk(d.p)}</span>`,iconSize:[0,0]}),zIndexOffset:1000}).bindPopup(()=>{const u=mainLink(d);return `<div class="pop"><b>${fmt(d.p)}</b> <span class="zn">/mes</span><br>${esc(d.a)}<br><span class="zn">${esc(d.ty||'')}${d.m?' · '+d.m+' m²':''} · ${d.tt} min a la Facultad</span><br>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">Ver anuncio</a> · `:''}<a href="#" data-det="${d.i}">Detalles</a></div>`},{maxWidth:260})})};
-map.on('popupopen',e=>{const a=e.popup.getElement().querySelector('[data-det]');if(a)a.onclick=ev=>{ev.preventDefault();openDet(+a.dataset.det)}});
+const drawPins=()=>{Object.values(mk).forEach(m=>map.removeLayer(m));mk={};LST.forEach(d=>{mk[d.i]=L.marker(d.ll,{icon:L.divIcon({className:'',html:`<span class="pill ${esc(d.estado)}" id="pin${d.i}">${kk(d.p)}</span>`,iconSize:[0,0]}),zIndexOffset:1000}).bindPopup(()=>{const u=mainLink(d);return `<div class="pop"><b>${fmt(d.p)}</b> <span class="zn">/mes</span><br>${esc(d.a)}<br><span class="zn">${esc(d.ty||'')}${d.m?' · '+d.m+' m²':''} · ${d.tt} min a la Facultad</span><br><div class="pact">${u?`<a class="pb pri" href="${esc(u)}" target="_blank" rel="noopener">Ver anuncio</a>`:''}<button class="pb" data-dis="${d.i}">${d.estado==='Descartado'?'Recuperar':'Descartar'}</button></div><a href="#" data-det="${d.i}">Detalles</a></div>`},{maxWidth:260})})};
+map.on('popupopen',e=>{const el=e.popup.getElement();const a=el.querySelector('[data-det]');if(a)a.onclick=ev=>{ev.preventDefault();openDet(+a.dataset.det)};const x=el.querySelector('[data-dis]');if(x)x.onclick=()=>{map.closePopup();setEstado(+x.dataset.dis,'Descartado')}});
 const fillZones=()=>{const sel=document.getElementById('fz');const cur=sel.value;const zs={};LST.forEach(d=>{(zs[d.com]=zs[d.com]||new Set()).add(d.z)});sel.innerHTML='<option value="">Todas</option>'+Object.keys(zs).sort().map(c=>`<optgroup label="${esc(c)}"><option value="${esc(c)}">${esc(c)} (todo)</option>${[...zs[c]].sort().map(z=>`<option value="${esc(z)}">${esc(z.split(' · ')[1]||z)}</option>`).join('')}</optgroup>`).join('');sel.value=cur};
 let lastLoad=null;
 const load=async(silent)=>{const b=document.getElementById('ref');b.disabled=true;b.textContent='Actualizando…';
@@ -213,7 +213,7 @@ const askKey=()=>new Promise(res=>{const m=document.getElementById('mk'),i=docum
 const save=async(d,accion,valor,undo)=>{let clave=ls.get('claveDep');if(!clave)clave=await askKey();if(!clave){undo();toast('Sin clave no se guardan cambios');return false}
  try{const r=await fetch(API,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave,accion,id:d.id,valor})});const j=await r.json();if(!j.ok){if(/clave/i.test(j.error||''))ls.set('claveDep','');throw new Error(j.error)}toast('Guardado en la hoja');return true}catch(e){undo();toast('No se guardó: '+e.message);return false}};
 const setEstado=async(i,val)=>{const d=LST[i];const prev=d.estado;d.estado=(prev===val&&val!=='Nuevo')?'Nuevo':val;render();if(document.getElementById('det').classList.contains('open')&&openI===i)openDet(i,true);
- await save(d,'estado',d.estado,()=>{d.estado=prev;render();if(openI===i)openDet(i,true)})};
+ const ok=await save(d,'estado',d.estado,()=>{d.estado=prev;render();if(openI===i)openDet(i,true)});if(ok&&d.estado==='Descartado')toast('Descartado. Lo puedes recuperar en Mostrar > Descartados')};
 const list=document.getElementById('list');
 const hl=(i,on)=>{const e=document.getElementById('pin'+i);if(e)e.classList.toggle('on',on);if(mk[i])mk[i].setZIndexOffset(on?3000:1000)};
 list.addEventListener('mouseover',e=>{const c=e.target.closest('.card');if(c)hl(+c.dataset.i,true)});
@@ -230,10 +230,11 @@ const openDet=(i,keep)=>{const d=LST[i];openI=i;
 <div class="seg" role="group" aria-label="Estado">${['Nuevo','Favorito','Visitado','Descartado'].map(s=>`<button data-st="${s}" aria-pressed="${d.estado===s}">${s}</button>`).join('')}</div>
 <div class="facts"><div><small>Arriendo</small><b>${fmt(d.p)}</b></div><div><small>Gastos comunes</small><b>${d.gc?fmt(d.gc):'No indicado'}</b></div><div><small>A la Facultad</small><b>${d.tt} min</b><small>${esc(d.how)}</small></div><div><small>En bicicleta</small><b>${d.bk!=null?'≈ '+d.bk+' min':'—'}</b></div><div><small>Tipo</small><b>${esc(d.ty||'—')}${d.m?' · '+d.m+' m²':''}</b></div><div><small>Jumbo más cercano</small><b>${d.jumbo?dm(d.jumbo.d):'—'}</b><small>${d.jumbo?esc(d.jumbo.n)+' · '+wm(d.jumbo.d)+' min a pie':''}</small></div></div>
 <h3>Notas</h3><textarea id="nt" placeholder="Por ejemplo: visité el sábado, buena luz, ruido de la avenida">${esc(d.notas)}</textarea><button class="btn pri" id="nts" style="margin-top:8px">Guardar nota</button>
-<div class="links">${links}</div>
+<div class="links">${links}<button class="cta sec" id="dds">${d.estado==='Descartado'?'Recuperar':'Descartar'}</button></div>
 ${sec('S','Supermercados',5)}${sec('F','Ferias y mercados',3)}${sec('M','Centros comerciales',3)}${sec('P','Parques',4)}${sec('T','Metro',3)}${sec('H','Salud',2)}
 <p class="zn" style="margin-top:14px">ID ${esc(d.id)}${d.visto?' · visto en los portales el '+esc(d.visto):''}</p>`;
  dc.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>setEstado(i,b.dataset.st));
+ document.getElementById('dds').onclick=()=>{const was=d.estado==='Descartado';setEstado(i,'Descartado');if(!was&&F.e==='activos')closeDet()};
  document.getElementById('nts').onclick=async()=>{const v=document.getElementById('nt').value;const prev=d.notas;d.notas=v;render();await save(d,'nota',v,()=>{d.notas=prev;render()})};
  det.classList.add('open');det.setAttribute('aria-hidden','false');if(keep)return;
  nearLayer.clearLayers();for(const c of 'SFMPT')d.near[c].filter(x=>x.d<=800).forEach(x=>L.polyline([d.ll,x.ll],{color:CAT[c][1],weight:2,dashArray:'4 4',opacity:.8}).addTo(nearLayer));
