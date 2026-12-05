@@ -71,9 +71,16 @@ async function toctoc() { const out = [], avisos = [], vistos = [];
         m2: m2 >= 12 && m2 <= 150 ? m2 : '', precio, lat, lng, fuente: 'TOCTOC', url }); } }
   return { filas: out.map(fila).filter(Boolean), vistos, avisos }; }
 const API = 'https://script.google.com/macros/s/AKfycbw5zRP6rYYkxe97TigxqS8hnsr9HHSaWmn5EFyOVXcy9TK1PIalIqv5pVJxhEFkys3y/exec?accion=listar';
-/* XMLHttpRequest en vez de fetch: en Portal Inmobiliario fetch a otros dominios con redirección queda colgado. */
-const leerHoja = () => new Promise((ok, mal) => { const x = new XMLHttpRequest(); x.open('GET', API); x.timeout = 240000;
-  x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch (e) { mal(e); } }; x.onerror = () => mal(new Error('no se pudo leer la hoja')); x.ontimeout = () => mal(new Error('la hoja no respondió')); x.send(); });
+/* La API de Apps Script responde mal desde las páginas de los portales, así que la hoja se lee a través
+   de un marco en github.io (actualizacion/puente.html) que la entrega con postMessage. */
+const PUENTE = 'https://cesargzmz.github.io/departamentos-santiago/actualizacion/puente.html';
+const leerHoja = () => new Promise((ok, mal) => { const f = document.createElement('iframe'); f.style.display = 'none'; f.src = PUENTE + '?' + Date.now();
+  const fin = setTimeout(() => mal(new Error('la hoja no respondió en 3 minutos')), 180000);
+  window.addEventListener('message', function m(e) { if (e.origin !== 'https://cesargzmz.github.io') return;
+    if (e.data === 'puente-listo') { f.contentWindow.postMessage('leer-hoja', 'https://cesargzmz.github.io'); return; }
+    clearTimeout(fin); window.removeEventListener('message', m); f.remove();
+    if (e.data && e.data.ok) ok({ departamentos: e.data.H.map(h => ({ id: h[0], arriendo: h[1], lat: h[2], lng: h[3] })) }); else mal(new Error('no se pudo leer la hoja: ' + (e.data && e.data.error))); });
+  document.documentElement.appendChild(f); });
 window.extraer = async (portal) => {
   window.PROGRESO = 'inicio'; const hp = leerHoja().then(h => { window.PROGRESO_HOJA = 'hoja leída'; return h; });
   const r = await (portal === 'pi' ? pi() : toctoc()); window.PROGRESO = 'portal listo, esperando la hoja'; const hoja = await hp;

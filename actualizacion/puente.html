@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Puente de actualización</title></head>
+<body>
+<script>
+/* Lee la hoja desde github.io (donde la API responde bien) y la entrega a la pestaña del portal que abrió este marco. */
+const API = 'https://script.google.com/macros/s/AKfycbw5zRP6rYYkxe97TigxqS8hnsr9HHSaWmn5EFyOVXcy9TK1PIalIqv5pVJxhEFkys3y/exec?accion=listar';
+const PERMITIDOS = /^https:\/\/www\.(portalinmobiliario\.com|toctoc\.com|yapo\.cl)$/;
+window.addEventListener('message', async e => {
+  if (!PERMITIDOS.test(e.origin) || e.data !== 'leer-hoja') return;
+  try {
+    const j = await (await fetch(API, { credentials: 'omit' })).json();
+    const H = (j.departamentos || []).map(d => [d.id, d.arriendo, d.lat, d.lng]);
+    e.source.postMessage({ ok: true, H }, e.origin);
+  } catch (err) { e.source.postMessage({ ok: false, error: err.message }, e.origin); }
+});
+parent.postMessage('puente-listo', '*');
+</script>
+</body></html>
