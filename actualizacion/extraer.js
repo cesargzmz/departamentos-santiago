@@ -48,7 +48,7 @@ async function pi() { const out = [], avisos = [], vistos = new Set();
         const at = ((comp.attributes_list || {}).texts || []).join(' ');
         const dm = at.match(/(\d+)\s*dormitorio/); const mm = at.match(/(\d+)\s*m²/);
         const tipo = /estudio|monoambiente/i.test(at + ' ' + titulo) ? 'Estudio' : dm ? dm[1] + 'D' : '';
-        const url = 'https://' + String(md.url || '').replace(/^https?:\/\//, '').split('#')[0].split('?')[0];
+        const url = 'https://www.portalinmobiliario.com/' + String(md.url || '').replace(/^(https?:\/\/)?[^/]*\//, '').split('#')[0].split('?')[0];
         if (comp.price.prefix && /desde/i.test(comp.price.prefix.text || '')) continue; // proyectos con rango de precios
         out.push({ id, comuna: comunas[slug], titulo, tipo, m2: mm ? Number(mm[1]) : '', precio, lat, lng, fuente: 'Portal Inmobiliario', url }); }
       if (R.length < 90) break; } }
