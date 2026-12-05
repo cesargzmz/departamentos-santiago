@@ -14,7 +14,7 @@ const EST = { 'Camino Agrícola': [-33.4918, -70.6175, 1], 'Carlos Valdovinos': 
   'Irarrázaval': [-33.453135, -70.628929, 5], 'Estadio Nacional': [-33.4625387, -70.6065579, 4],
   'Pedrero': [-33.508, -70.6124, 1], 'San Joaquín': [-33.4992462, -70.6158507, 0] };
 const ALZA = /primer(o)?s?\s+\d+\s+mes|primeros\s+(dos|tres|cuatro|seis|\d+)\s+mes|\d\s*primeros\s*meses|despu[eé]s\s+del?\s+\w+\s+mes|reajuste\s+mensual|\bUF\b|semestral|precio\s+promocional|valor\s+promocional|tercer mes|3er\.? mes|segundo mes|desde el \w+ mes|trimestral|cada 6 meses/i;
-const EXCL = /\[PROMO\]|pieza|habitaci[oó]n|busco|oficina|local comercial/i;
+const EXCL = /\[PROMO\]|promo|descuento|dcto|% off|precio especial|pieza|habitaci[oó]n|busco|oficina|local comercial/i;
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r;
   const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const trayecto = (lat, lng) => { const p = [lat, lng], c = CFG; let m = { min: km(p, c.fac) * c.factor / c.pie * 60, como: 'Caminando' };
@@ -49,8 +49,8 @@ async function pi() { const out = [], avisos = [], vistos = new Set();
         const dm = at.match(/(\d+)\s*dormitorio/); const mm = at.match(/(\d+)\s*m²/);
         const tipo = /estudio|monoambiente/i.test(at + ' ' + titulo) ? 'Estudio' : dm ? dm[1] + 'D' : '';
         const url = 'https://' + String(md.url || '').replace(/^https?:\/\//, '').split('#')[0].split('?')[0];
-        out.push({ id, comuna: comunas[slug], titulo, tipo, m2: mm ? Number(mm[1]) : '', precio, lat, lng, fuente: 'Portal Inmobiliario', url });
-        if (comp.price.prefix && /desde/i.test(comp.price.prefix.text || '')) out[out.length - 1].titulo = 'Desde: ' + titulo; }
+        if (comp.price.prefix && /desde/i.test(comp.price.prefix.text || '')) continue; // proyectos con rango de precios
+        out.push({ id, comuna: comunas[slug], titulo, tipo, m2: mm ? Number(mm[1]) : '', precio, lat, lng, fuente: 'Portal Inmobiliario', url }); }
       if (R.length < 90) break; } }
   return { filas: out.map(fila).filter(Boolean), vistos: [...vistos], avisos }; }
 async function toctoc() { const out = [], avisos = [], vistos = [];
@@ -93,10 +93,22 @@ window.extraer = async (portal) => {
     const d = H.find(h => Math.abs(h.arriendo - precio) <= Math.max(5000, precio * 0.01) && km([h.lat, h.lng], ll) < 0.08);
     if (d) { dups.push(id + '>' + d.id + '>' + c[13]); vistos.push(d.id); continue; }
     nuevas.push(f); }
-  const res = { nuevas, dups, vistos: [...new Set(vistos)], avisos: r.avisos, revisados: r.filas.length, enHoja: H.length };
+  // Revisa la descripción de cada anuncio nuevo de Portal Inmobiliario: descarta precios que suben o promocionales
+  const descartadas = [];
+  if (portal === 'pi') { const quedan = [];
+    for (const f of nuevas) { const c = f.split('|'); window.PROGRESO = 'revisando descripción ' + c[0];
+      try { const h = await (await fetch(c[13], { signal: AbortSignal.timeout(45000) })).text();
+        const doc = new DOMParser().parseFromString(h, 'text/html');
+        const desc = (doc.querySelector('.ui-pdp-description__content') || {}).textContent || '';
+        if (ALZA.test(desc) || EXCL.test(desc.slice(0, 300))) { descartadas.push(c[0] + ' (precio que cambia o promoción)'); continue; }
+        if (/listado\.mercadolibre|no est[aá] disponible|publicaci[oó]n pausada/i.test(h.slice(0, 20000)) && !desc) { descartadas.push(c[0] + ' (ya no está publicado)'); continue; }
+      } catch (e) { /* si no se pudo revisar, se conserva */ }
+      quedan.push(f); }
+    nuevas.length = 0; nuevas.push(...quedan); }
+  const res = { nuevas, dups, descartadas, vistos: [...new Set(vistos)], avisos: r.avisos, revisados: r.filas.length, enHoja: H.length };
   window.EXTRACCION = res;
   document.body.innerHTML = '<pre id="salida"></pre>';
   document.getElementById('salida').textContent = 'NUEVAS ' + nuevas.length + '\n' + nuevas.join('\n') + '\nDUPLICADOS ' + dups.length + '\n' + dups.join('\n') +
-    '\nVISTOS ' + res.vistos.length + '\n' + res.vistos.join(',') + '\nAVISOS ' + (r.avisos.join('; ') || 'ninguno');
-  return 'revisados ' + r.filas.length + ', nuevas ' + nuevas.length + ', duplicados ' + dups.length + ', vistos ' + res.vistos.length + ', avisos ' + r.avisos.length; };
+    '\nDESCARTADAS ' + descartadas.length + '\n' + descartadas.join('\n') + '\nVISTOS ' + res.vistos.length + '\n' + res.vistos.join(',') + '\nAVISOS ' + (r.avisos.join('; ') || 'ninguno');
+  return 'revisados ' + r.filas.length + ', nuevas ' + nuevas.length + ', duplicados ' + dups.length + ', vistos ' + res.vistos.length + ', descartadas ' + descartadas.length + ', avisos ' + r.avisos.length; };
 })();
