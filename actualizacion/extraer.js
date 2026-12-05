@@ -36,7 +36,7 @@ async function pi() { const out = [], avisos = [], vistos = new Set();
   const comunas = { 'nunoa-metropolitana': 'Ñuñoa', 'macul-metropolitana': 'Macul', 'san-joaquin-metropolitana': 'San Joaquín' };
   for (const slug in comunas) { for (let desde = 1; desde <= 1000; desde += 100) {
       const u = '/arriendo/departamento/' + slug + '/_PriceRange_' + CFG.minimo + 'CLP-' + CFG.maximo + 'CLP' + (desde > 1 ? '_Desde_' + desde : '') + '_DisplayType_M';
-      let R = []; try { R = resultadosPI(await (await fetch(u)).text()); } catch (e) { avisos.push('PI ' + comunas[slug] + ': ' + e.message); break; }
+      window.PROGRESO = 'PI ' + comunas[slug] + ' desde ' + desde; let R = []; try { R = resultadosPI(await (await fetch(u, { signal: AbortSignal.timeout(60000) })).text()); } catch (e) { avisos.push('PI ' + comunas[slug] + ': ' + e.message); break; }
       if (!R.length) break;
       for (const r of R) { const p = r.polycard, md = p.metadata; const id = 'MLC-' + String(md.id).replace(/\D/g, '');
         if (vistos.has(id)) continue; vistos.add(id);
@@ -75,7 +75,8 @@ const API = 'https://script.google.com/macros/s/AKfycbw5zRP6rYYkxe97TigxqS8hnsr9
 const leerHoja = () => new Promise((ok, mal) => { const x = new XMLHttpRequest(); x.open('GET', API); x.timeout = 240000;
   x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch (e) { mal(e); } }; x.onerror = () => mal(new Error('no se pudo leer la hoja')); x.ontimeout = () => mal(new Error('la hoja no respondió')); x.send(); });
 window.extraer = async (portal) => {
-  const [r, hoja] = await Promise.all([portal === 'pi' ? pi() : toctoc(), leerHoja()]);
+  window.PROGRESO = 'inicio'; const hp = leerHoja().then(h => { window.PROGRESO_HOJA = 'hoja leída'; return h; });
+  const r = await (portal === 'pi' ? pi() : toctoc()); window.PROGRESO = 'portal listo, esperando la hoja'; const hoja = await hp;
   const H = hoja.departamentos || [];
   const conocidos = new Set(H.map(d => d.id));
   const nuevas = [], dups = [], vistos = r.vistos.filter(id => conocidos.has(id));
