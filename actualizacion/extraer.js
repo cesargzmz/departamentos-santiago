@@ -109,10 +109,15 @@ window.extraer = async (portal, datosHoja) => {
       } catch (e) { /* si no se pudo revisar, se conserva */ }
       quedan.push(f); }
     nuevas.length = 0; nuevas.push(...quedan); }
-  const res = { nuevas, dups, descartadas, vistos: [...new Set(vistos)], avisos: r.avisos, revisados: r.filas.length, enHoja: H.length };
+  // Filas listas para la hoja, columnas A a X. J (total) y K (ICVU) quedan vacías: se completan con fórmulas aparte.
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
+  const filasHoja = nuevas.map(f => { const c = f.split('|'); const url = c[13]; const pi = c[12] === 'Portal Inmobiliario';
+    return [c[0], 'Nuevo', c[1], c[2], c[3], c[4], c[5] === '' ? '' : Number(c[5]), Number(c[6]), '', '', '', Number(c[7]), c[8], Number(c[9]),
+      Number(c[10]), Number(c[11]), c[12], pi ? '=HYPERLINK("' + url + '";"Ver")' : '', '', pi ? '' : '=HYPERLINK("' + url + '";"Ver")', 1, '', "'" + hoy, "'" + hoy]; });
+  const res = { nuevas, filasHoja, hoy, dups, descartadas, vistos: [...new Set(vistos)], avisos: r.avisos, revisados: r.filas.length, enHoja: H.length };
   window.EXTRACCION = res;
   document.body.innerHTML = '<pre id="salida"></pre>';
-  document.getElementById('salida').textContent = 'NUEVAS ' + nuevas.length + '\n' + nuevas.join('\n') + '\nDUPLICADOS ' + dups.length + '\n' + dups.join('\n') +
+  document.getElementById('salida').textContent = 'FECHA ' + hoy + '\nFILAS_HOJA ' + JSON.stringify(filasHoja) + '\nNUEVAS ' + nuevas.length + '\n' + nuevas.join('\n') + '\nDUPLICADOS ' + dups.length + '\n' + dups.join('\n') +
     '\nDESCARTADAS ' + descartadas.length + '\n' + descartadas.join('\n') + '\nVISTOS ' + res.vistos.length + '\n' + res.vistos.join(',') + '\nAVISOS ' + (r.avisos.join('; ') || 'ninguno');
   return 'revisados ' + r.filas.length + ', nuevas ' + nuevas.length + ', duplicados ' + dups.length + ', vistos ' + res.vistos.length + ', descartadas ' + descartadas.length + ', avisos ' + r.avisos.length; };
 })();
