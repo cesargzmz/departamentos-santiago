@@ -31,7 +31,7 @@ function arr(h, k) { const s = h.indexOf(k); if (s < 0) return null; const i = h
   for (let j = i; j < h.length; j++) { const c = h[j]; if (q) { if (e) e = false; else if (c === '\\') e = true; else if (c === '"') q = false; continue; }
     if (c === '"') q = true; else if (c === '[' || c === '{') d++; else if (c === ']' || c === '}') { d--; if (d === 0) return JSON.parse(h.slice(i, j + 1)); } } return null; }
 function resultadosPI(h) { let pos = -1; while ((pos = h.indexOf('"results":[', pos + 1)) >= 0) { const R = arr(h.slice(pos), '"results":[');
-    if (R && R[0] && R[0].polycard) return R; } return []; }
+    if (R && R.some(r => r && (r.polycard || r.items))) return R.flatMap(r => r.items ? r.items : [r]).filter(r => r.polycard); } return []; }
 async function pi() { const out = [], avisos = [], vistos = new Set();
   const comunas = { 'nunoa-metropolitana': 'Ñuñoa', 'macul-metropolitana': 'Macul', 'san-joaquin-metropolitana': 'San Joaquín' };
   for (const slug in comunas) { for (let desde = 1; desde <= 1000; desde += 100) {
@@ -51,7 +51,7 @@ async function pi() { const out = [], avisos = [], vistos = new Set();
         const url = 'https://' + String(md.url || '').replace(/^https?:\/\//, '').split('#')[0].split('?')[0];
         out.push({ id, comuna: comunas[slug], titulo, tipo, m2: mm ? Number(mm[1]) : '', precio, lat, lng, fuente: 'Portal Inmobiliario', url });
         if (comp.price.prefix && /desde/i.test(comp.price.prefix.text || '')) out[out.length - 1].titulo = 'Desde: ' + titulo; }
-      if (R.length < 100) break; } }
+      if (R.length < 90) break; } }
   return { filas: out.map(fila).filter(Boolean), vistos: [...vistos], avisos }; }
 async function toctoc() { const out = [], avisos = [], vistos = [];
   const comunas = { 'nunoa': 'Ñuñoa', 'macul': 'Macul', 'san-joaquin': 'San Joaquín' };
