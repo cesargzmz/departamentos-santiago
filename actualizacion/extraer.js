@@ -81,11 +81,12 @@ const leerHoja1 = () => new Promise((ok, mal) => { const f = document.createElem
     clearTimeout(fin); window.removeEventListener('message', m); f.remove();
     if (e.data && e.data.ok) ok({ departamentos: e.data.H.map(h => ({ id: h[0], arriendo: h[1], lat: h[2], lng: h[3] })) }); else mal(new Error('no se pudo leer la hoja: ' + (e.data && e.data.error))); });
   document.documentElement.appendChild(f); });
+const aNum = x => typeof x === 'number' ? x : Number(String(x).replace(/[^\d,-]/g, '').replace(',', '.'));
 const leerHoja = async () => { let ult; for (let k = 1; k <= 3; k++) { try { return await leerHoja1(); } catch (e) { ult = e; window.PROGRESO_HOJA = 'intento ' + k + ' falló: ' + e.message; await new Promise(r => setTimeout(r, 15000)); } } throw ult; };
 /* extraer(portal, datosHoja): datosHoja es opcional. Si se entrega, debe ser una lista de [id, arriendo, lat, lng]
    leída de la hoja con el conector de Google Sheets, y se usa en vez del puente. */
 window.extraer = async (portal, datosHoja) => {
-  window.PROGRESO = 'inicio'; const hp = (datosHoja ? Promise.resolve({ departamentos: datosHoja.map(h => ({ id: String(h[0]), arriendo: Number(h[1]), lat: Number(h[2]), lng: Number(h[3]) })) }) : leerHoja()).then(h => { window.PROGRESO_HOJA = 'hoja leída'; return h; });
+  window.PROGRESO = 'inicio'; const hp = (datosHoja ? Promise.resolve({ departamentos: datosHoja.map(h => ({ id: String(h[0]), arriendo: aNum(h[1]), lat: aNum(h[2]), lng: aNum(h[3]) })) }) : leerHoja()).then(h => { window.PROGRESO_HOJA = 'hoja leída'; return h; });
   const r = await (portal === 'pi' ? pi() : toctoc()); window.PROGRESO = 'portal listo, esperando la hoja'; const hoja = await hp;
   const H = hoja.departamentos || [];
   const conocidos = new Set(H.map(d => d.id));
