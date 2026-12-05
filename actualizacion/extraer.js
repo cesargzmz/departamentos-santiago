@@ -14,7 +14,7 @@ const EST = { 'Camino Agrícola': [-33.4918, -70.6175, 1], 'Carlos Valdovinos': 
   'Irarrázaval': [-33.453135, -70.628929, 5], 'Estadio Nacional': [-33.4625387, -70.6065579, 4],
   'Pedrero': [-33.508, -70.6124, 1], 'San Joaquín': [-33.4992462, -70.6158507, 0] };
 const ALZA = /primer(o)?s?\s+\d+\s+mes|primeros\s+(dos|tres|cuatro|seis|\d+)\s+mes|\d\s*primeros\s*meses|despu[eé]s\s+del?\s+\w+\s+mes|reajuste\s+mensual|\bUF\b|semestral|precio\s+promocional|valor\s+promocional|tercer mes|3er\.? mes|segundo mes|desde el \w+ mes|trimestral|cada 6 meses/i;
-const EXCL = /\[PROMO\]|promo|descuento|dcto|% off|precio especial|pieza|habitaci[oó]n|busco|oficina|local comercial/i;
+const EXCL = /\[PROMO\]|promo|descuento|dscto|dcto|\d+\s*%|% off|mitad de precio|gratis|primer(os)? mes|precio especial|pieza|habitaci[oó]n|busco|oficina|local comercial/i;
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r;
   const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const trayecto = (lat, lng) => { const p = [lat, lng], c = CFG; let m = { min: km(p, c.fac) * c.factor / c.pie * 60, como: 'Caminando' };
@@ -50,7 +50,8 @@ async function pi() { const out = [], avisos = [], vistos = new Set();
         const tipo = /estudio|monoambiente/i.test(at + ' ' + titulo) ? 'Estudio' : dm ? dm[1] + 'D' : '';
         const url = 'https://www.portalinmobiliario.com/' + String(md.url || '').replace(/^(https?:\/\/)?[^/]*\//, '').split('#')[0].split('?')[0];
         if (comp.price.prefix && /desde/i.test(comp.price.prefix.text || '')) continue; // proyectos con rango de precios
-        out.push({ id, comuna: comunas[slug], titulo, tipo, m2: mm ? Number(mm[1]) : '', precio, lat, lng, fuente: 'Portal Inmobiliario', url }); }
+        const m2 = mm ? Number(mm[1]) : 0;
+        out.push({ id, comuna: comunas[slug], titulo, tipo, m2: m2 >= 12 && m2 <= 150 ? m2 : '', precio, lat, lng, fuente: 'Portal Inmobiliario', url }); }
       if (R.length < 90) break; } }
   return { filas: out.map(fila).filter(Boolean), vistos: [...vistos], avisos }; }
 async function toctoc() { const out = [], avisos = [], vistos = [];
@@ -95,7 +96,7 @@ window.extraer = async (portal, datosHoja) => {
     if (conocidos.has(id)) continue;
     const precio = Number(c[6]), ll = [Number(c[10]), Number(c[11])];
     const d = H.find(h => Math.abs(h.arriendo - precio) <= Math.max(5000, precio * 0.01) && km([h.lat, h.lng], ll) < 0.08);
-    if (d) { dups.push(id + '>' + d.id + '>' + c[13]); vistos.push(d.id); continue; }
+    if (d) { dups.push(id + '>' + d.id); vistos.push(d.id); continue; }
     nuevas.push(f); }
   // Revisa la descripción de cada anuncio nuevo de Portal Inmobiliario: descarta precios que suben o promocionales
   const descartadas = [];
