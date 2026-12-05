@@ -63,6 +63,7 @@ main{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);height:
 .near li{display:flex;gap:6px;align-items:baseline}
 .near i{width:8px;height:8px;border-radius:50%;flex:none;transform:translateY(-1px)}
 .near em{font-style:normal;color:var(--ink)}
+.vf{font-size:12.5px;margin-top:4px;color:var(--mut)}.vf.vP{color:#1a7f37;font-weight:600}.vf.vC{color:#1f6feb;font-weight:600}.vf.vE{color:#b35900}.vfd{font-size:14px;margin:4px 0 0}
 .note{font-size:13px;margin-top:4px;padding:4px 8px;border-left:3px solid var(--ink);background:var(--card);border-radius:0 6px 6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card.hl .mini{box-shadow:0 0 0 2px var(--ink)}
 .empty{grid-column:1/-1;color:var(--mut);padding:40px 0;text-align:center}
@@ -120,6 +121,7 @@ body.mapmode #mapw{display:block;margin:0;border-radius:0}body.mapmode #list{dis
 <label class="chip"><b>Máx. <span id="vt">35</span> min</b><input id="ft" type="range" min="10" max="35" step="5" value="35"></label>
 <label class="chip"><b>Súper a</b><select id="fs"><option value="9999">cualquier distancia</option><option value="300">≤ 300 m</option><option value="500">≤ 500 m</option><option value="800">≤ 800 m</option></select></label>
 <label class="chip"><b>Mostrar</b><select id="fe"><option value="activos">Sin descartados</option><option value="Nuevo">Solo nuevos</option><option value="Favorito">Favoritos</option><option value="Visitado">Visitados</option><option value="Descartado">Descartados</option><option value="todos">Todos</option></select></label>
+<label class="chip"><b>Vista</b><select id="fv"><option value="">Cualquiera</option><option value="ab">Abierta o con verde</option><option value="P">Parque o áreas verdes</option><option value="C">Ciudad o cordillera despejada</option><option value="M">Calle o ciudad a distancia media</option><option value="rev">Revisadas por fotos</option></select></label>
 <label class="chip"><b>Orden</b><select id="fo"><option value="tt">Más rápido</option><option value="p">Más barato</option><option value="tot">Total con GC</option><option value="icvu">Calidad de vida</option></select></label>
 <span class="count" id="cnt"></span>
 </div>
@@ -185,13 +187,17 @@ const mini=d=>{const S=800,W=320,H=240,sc=(H/2-14)/S;const P=ll=>{const dx=(ll[1
  const f=P(FAC);if(f[0]>-20&&f[0]<W+20&&f[1]>-20&&f[1]<H+20)s+=`<rect x="${(f[0]-7).toFixed(1)}" y="${(f[1]-7).toFixed(1)}" width="14" height="14" fill="var(--fac)" stroke="#fff" stroke-width="2"/>`;
  return s+`<path d="M${W/2} ${H/2+2}c-9-12-14-18-14-25a14 14 0 1 1 28 0c0 7-5 13-14 25z" fill="#18191b" stroke="#fff" stroke-width="2.5"/><circle cx="${W/2}" cy="${H/2-23}" r="5" fill="#fff"/></svg>`};
 const nearTxt=(d,c)=>{const x=d.near[c][0];return x?`<li><i style="background:${CAT[c][1]}"></i><span><em>${esc(x.n)}</em> · ${dm(x.d)} (${wm(x.d)} min)</span></li>`:''};
-const F={z:'',p:450000,t:35,s:9999,e:'activos',o:'tt'};
-const view=()=>LST.filter(d=>(!F.z||d.com===F.z||d.z===F.z)&&d.p<=F.p&&d.tt<=F.t&&(d.near.S[0]?.d??1e9)<=F.s&&(F.e==='todos'||(F.e==='activos'?d.estado!=='Descartado':d.estado===F.e))).sort((a,b)=>F.o==='p'?a.p-b.p||a.tt-b.tt:F.o==='tot'?a.tot-b.tot:F.o==='icvu'?((LV[b.icvu]||[,0])[1]-(LV[a.icvu]||[,0])[1])||a.tt-b.tt:a.tt-b.tt||a.p-b.p);
+const F={z:'',p:450000,t:35,s:9999,e:'activos',o:'tt',v:''};
+let VF={};fetch('vista.json').then(r=>r.json()).then(j=>{VF=j;LST.forEach(vfx);if(LST.length)render()}).catch(()=>{});
+const VK={'Parque o áreas verdes':'P','Ciudad o cordillera despejada':'C','Calle o ciudad a distancia media':'M','Edificio cercano':'E','Sin foto de la vista':'S'};
+const vfx=d=>{const x=VF[d.id];d.vf=x?x[0]:'';d.vfd=x?x[1]:'';d.vk=x?VK[x[0]]:''};
+const vOk=d=>!F.v||(F.v==='ab'?(d.vk==='P'||d.vk==='C'):F.v==='rev'?!!d.vk:d.vk===F.v);
+const view=()=>LST.filter(d=>vOk(d)&&(!F.z||d.com===F.z||d.z===F.z)&&d.p<=F.p&&d.tt<=F.t&&(d.near.S[0]?.d??1e9)<=F.s&&(F.e==='todos'||(F.e==='activos'?d.estado!=='Descartado':d.estado===F.e))).sort((a,b)=>F.o==='p'?a.p-b.p||a.tt-b.tt:F.o==='tot'?a.tot-b.tot:F.o==='icvu'?((LV[b.icvu]||[,0])[1]-(LV[a.icvu]||[,0])[1])||a.tt-b.tt:a.tt-b.tt||a.p-b.p);
 const card=d=>{const lv=LV[d.icvu];return `<article class="card${d.estado==='Descartado'?' desc':''}" data-i="${d.i}"><div class="mini" tabindex="0" data-go="${d.i}" title="Abrir el anuncio">${mini(d)}<span class="badge"><i style="background:${lv?lv[0]:'#bbb'}"></i>${esc(d.com)}${d.icvu?' · '+esc(String(d.icvu).toLowerCase()):''}</span><span class="est ${esc(d.estado)}">${esc(d.estado)}</span><span class="time">${d.tt} min a la Facultad</span></div>
 <div class="acts"><button class="ab fav" data-set="Favorito" data-i="${d.i}" aria-pressed="${d.estado==='Favorito'}" aria-label="Favorito" title="Favorito">${IC.fav}</button><button class="ab dis" data-set="Descartado" data-i="${d.i}" aria-pressed="${d.estado==='Descartado'}" aria-label="Descartar" title="Descartar">${IC.dis}</button></div>
 <div class="cb" data-go="${d.i}"><div class="ad">${esc(d.a)}</div><div class="zn">${esc(d.sec)} · ${esc(d.ty||'')}${d.m?' · '+d.m+' m²':''}${d.c>1?' · '+d.c+' unidades':''}</div>
 <div class="pr"><b>${fmt(d.p)}</b> <span>/mes${d.gc?' · total ≈ '+fmt(d.tot):''}</span></div>
-<ul class="near">${nearTxt(d,'S')}${nearTxt(d,'P')}${nearTxt(d,'T')}</ul>${d.notas?`<div class="note">${esc(d.notas)}</div>`:''}</div><button class="dl" data-open="${d.i}">Detalles, notas y lugares cercanos</button></article>`};
+${d.vf?`<div class="vf v${d.vk}">Vista: ${esc(d.vf.toLowerCase())}</div>`:''}<ul class="near">${nearTxt(d,'S')}${nearTxt(d,'P')}${nearTxt(d,'T')}</ul>${d.notas?`<div class="note">${esc(d.notas)}</div>`:''}</div><button class="dl" data-open="${d.i}">Detalles, notas y lugares cercanos</button></article>`};
 const render=()=>{const v=view();document.getElementById('cnt').textContent=v.length+' de '+LST.length;
  document.getElementById('list').innerHTML=(v.length?v.map(card).join(''):'<p class="empty">Ningún departamento cumple los filtros.</p>')+`<p class="foot">Datos de la hoja Búsqueda de departamento · Santiago (Portal Inmobiliario, Yapo y TOCTOC). Lugares de OpenStreetMap. Tiempos estimados: caminata a 4,8 km/h, espera de 3 min, 2 min por estación y 5 min desde Metro San Joaquín.</p>`;
  const vs=new Set(v.map(d=>d.i));LST.forEach(d=>{const m=mk[d.i];if(!m)return;const on=vs.has(d.i);if(on&&!map.hasLayer(m))m.addTo(map);if(!on&&map.hasLayer(m))map.removeLayer(m);const e=document.getElementById('pin'+d.i);if(e)e.className='pill '+d.estado})};
@@ -203,6 +209,7 @@ const load=async(silent)=>{const b=document.getElementById('ref');b.disabled=tru
  try{const r=await fetch(API+'?accion=listar',{credentials:'omit'});const j=await r.json();if(!j.ok)throw new Error(j.error||'error');
   POI=j.lugares.map(p=>({c:CATN[p.categoria]||'S',n:p.nombre,lat:p.lat,lng:p.lng}));drawPOI();
   LST=j.departamentos.filter(d=>d.lat&&d.lng).map((d,i)=>prep({i,id:d.id,estado:d.estado||'Nuevo',com:d.comuna||'',sec:d.sector||'',z:(d.comuna||'')+' · '+(d.sector||''),a:d.direccion||'',ty:d.tipo||'',m:d.m2,p:d.arriendo||0,gc:d.gc,icvu:d.icvu||'',tt:d.minutos||99,how:d.como||'',bk:d.bici,lat:d.lat,lng:d.lng,links:d.enlaces||{},c:d.unidades||1,notas:d.notas||'',visto:d.visto}));
+  LST.forEach(vfx);
   if(j.config&&j.config.maximo){const fp=document.getElementById('fp');fp.max=j.config.maximo;if(F.p>j.config.maximo||!lastLoad){F.p=j.config.maximo;fp.value=F.p;document.getElementById('vp').textContent=fmt(F.p)}}
   fillZones();drawPins();render();lastLoad=new Date();stamp();if(!silent)toast(LST.length+' departamentos cargados');
  }catch(e){toast('No se pudo leer la hoja: '+e.message);if(!LST.length)document.getElementById('list').innerHTML='<p class="empty">No se pudo leer la hoja. Revisa tu conexión y presiona Actualizar.</p>'}
@@ -229,7 +236,7 @@ const openDet=(i,keep)=>{const d=LST[i];openI=i;
  dc.innerHTML=`<h2>${esc(d.a)}</h2><div class="zn">${esc(d.com)} · ${esc(d.sec)}${d.icvu?' · calidad de vida '+esc(String(d.icvu).toLowerCase()):''}</div>
 <div class="seg" role="group" aria-label="Estado">${['Nuevo','Favorito','Visitado','Descartado'].map(s=>`<button data-st="${s}" aria-pressed="${d.estado===s}">${s}</button>`).join('')}</div>
 <div class="facts"><div><small>Arriendo</small><b>${fmt(d.p)}</b></div><div><small>Gastos comunes</small><b>${d.gc?fmt(d.gc):'No indicado'}</b></div><div><small>A la Facultad</small><b>${d.tt} min</b><small>${esc(d.how)}</small></div><div><small>En bicicleta</small><b>${d.bk!=null?'≈ '+d.bk+' min':'—'}</b></div><div><small>Tipo</small><b>${esc(d.ty||'—')}${d.m?' · '+d.m+' m²':''}</b></div><div><small>Jumbo más cercano</small><b>${d.jumbo?dm(d.jumbo.d):'—'}</b><small>${d.jumbo?esc(d.jumbo.n)+' · '+wm(d.jumbo.d)+' min a pie':''}</small></div></div>
-<h3>Notas</h3><textarea id="nt" placeholder="Por ejemplo: visité el sábado, buena luz, ruido de la avenida">${esc(d.notas)}</textarea><button class="btn pri" id="nts" style="margin-top:8px">Guardar nota</button>
+${d.vf?`<h3>Vista según las fotos</h3><p class="vfd"><b>${esc(d.vf)}.</b> ${esc(d.vfd)}</p>`:''}<h3>Notas</h3><textarea id="nt" placeholder="Por ejemplo: visité el sábado, buena luz, ruido de la avenida">${esc(d.notas)}</textarea><button class="btn pri" id="nts" style="margin-top:8px">Guardar nota</button>
 <div class="links">${links}<button class="cta sec" id="dds">${d.estado==='Descartado'?'Recuperar':'Descartar'}</button></div>
 ${sec('S','Supermercados',5)}${sec('F','Ferias y mercados',3)}${sec('M','Centros comerciales',3)}${sec('P','Parques',4)}${sec('T','Metro',3)}${sec('H','Salud',2)}
 <p class="zn" style="margin-top:14px">ID ${esc(d.id)}${d.visto?' · visto en los portales el '+esc(d.visto):''}</p>`;
@@ -245,7 +252,7 @@ const closeDet=()=>{det.classList.remove('open');det.setAttribute('aria-hidden',
 document.getElementById('dx').addEventListener('click',closeDet);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('mk').classList.contains('on'))closeDet()});
 const bind=(id,k,fn)=>document.getElementById(id).addEventListener('input',e=>{F[k]=fn?fn(e.target.value):e.target.value;render()});
-bind('fz','z');bind('fo','o');bind('fe','e');bind('fs','s',Number);
+bind('fz','z');bind('fo','o');bind('fe','e');bind('fv','v');bind('fs','s',Number);
 bind('fp','p',v=>{document.getElementById('vp').textContent=fmt(v);return +v});
 bind('ft','t',v=>{document.getElementById('vt').textContent=v;return +v});
 document.getElementById('ref').addEventListener('click',()=>load(false));
