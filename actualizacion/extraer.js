@@ -71,8 +71,11 @@ async function toctoc() { const out = [], avisos = [], vistos = [];
         m2: m2 >= 12 && m2 <= 150 ? m2 : '', precio, lat, lng, fuente: 'TOCTOC', url }); } }
   return { filas: out.map(fila).filter(Boolean), vistos, avisos }; }
 const API = 'https://script.google.com/macros/s/AKfycbw5zRP6rYYkxe97TigxqS8hnsr9HHSaWmn5EFyOVXcy9TK1PIalIqv5pVJxhEFkys3y/exec?accion=listar';
+/* XMLHttpRequest en vez de fetch: en Portal Inmobiliario fetch a otros dominios con redirección queda colgado. */
+const leerHoja = () => new Promise((ok, mal) => { const x = new XMLHttpRequest(); x.open('GET', API); x.timeout = 240000;
+  x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch (e) { mal(e); } }; x.onerror = () => mal(new Error('no se pudo leer la hoja')); x.ontimeout = () => mal(new Error('la hoja no respondió')); x.send(); });
 window.extraer = async (portal) => {
-  const [r, hoja] = await Promise.all([portal === 'pi' ? pi() : toctoc(), fetch(API, { credentials: 'omit' }).then(x => x.json())]);
+  const [r, hoja] = await Promise.all([portal === 'pi' ? pi() : toctoc(), leerHoja()]);
   const H = hoja.departamentos || [];
   const conocidos = new Set(H.map(d => d.id));
   const nuevas = [], dups = [], vistos = r.vistos.filter(id => conocidos.has(id));
