@@ -74,15 +74,18 @@ const API = 'https://script.google.com/macros/s/AKfycbw5zRP6rYYkxe97TigxqS8hnsr9
 /* La API de Apps Script responde mal desde las páginas de los portales, así que la hoja se lee a través
    de un marco en github.io (actualizacion/puente.html) que la entrega con postMessage. */
 const PUENTE = 'https://cesargzmz.github.io/departamentos-santiago/actualizacion/puente.html';
-const leerHoja = () => new Promise((ok, mal) => { const f = document.createElement('iframe'); f.style.display = 'none'; f.src = PUENTE + '?' + Date.now();
-  const fin = setTimeout(() => mal(new Error('la hoja no respondió en 3 minutos')), 180000);
+const leerHoja1 = () => new Promise((ok, mal) => { const f = document.createElement('iframe'); f.style.display = 'none'; f.src = PUENTE + '?' + Date.now();
+  const fin = setTimeout(() => mal(new Error('la hoja no respondió en 90 segundos')), 90000);
   window.addEventListener('message', function m(e) { if (e.origin !== 'https://cesargzmz.github.io') return;
     if (e.data === 'puente-listo') { f.contentWindow.postMessage('leer-hoja', 'https://cesargzmz.github.io'); return; }
     clearTimeout(fin); window.removeEventListener('message', m); f.remove();
     if (e.data && e.data.ok) ok({ departamentos: e.data.H.map(h => ({ id: h[0], arriendo: h[1], lat: h[2], lng: h[3] })) }); else mal(new Error('no se pudo leer la hoja: ' + (e.data && e.data.error))); });
   document.documentElement.appendChild(f); });
-window.extraer = async (portal) => {
-  window.PROGRESO = 'inicio'; const hp = leerHoja().then(h => { window.PROGRESO_HOJA = 'hoja leída'; return h; });
+const leerHoja = async () => { let ult; for (let k = 1; k <= 3; k++) { try { return await leerHoja1(); } catch (e) { ult = e; window.PROGRESO_HOJA = 'intento ' + k + ' falló: ' + e.message; await new Promise(r => setTimeout(r, 15000)); } } throw ult; };
+/* extraer(portal, datosHoja): datosHoja es opcional. Si se entrega, debe ser una lista de [id, arriendo, lat, lng]
+   leída de la hoja con el conector de Google Sheets, y se usa en vez del puente. */
+window.extraer = async (portal, datosHoja) => {
+  window.PROGRESO = 'inicio'; const hp = (datosHoja ? Promise.resolve({ departamentos: datosHoja.map(h => ({ id: String(h[0]), arriendo: Number(h[1]), lat: Number(h[2]), lng: Number(h[3]) })) }) : leerHoja()).then(h => { window.PROGRESO_HOJA = 'hoja leída'; return h; });
   const r = await (portal === 'pi' ? pi() : toctoc()); window.PROGRESO = 'portal listo, esperando la hoja'; const hoja = await hp;
   const H = hoja.departamentos || [];
   const conocidos = new Set(H.map(d => d.id));
