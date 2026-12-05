@@ -3,7 +3,8 @@
    - en una pestaña de https://www.portalinmobiliario.com  -> await extraer('pi')
    - en una pestaña de https://www.toctoc.com               -> await extraer('toctoc')
    Deja el resultado en window.EXTRACCION y lo muestra en un <pre> para leerlo con get_page_text.
-   Formato de cada fila (separada por |):
+   Compara con la hoja (vía la API de Apps Script) y deja solo los anuncios nuevos.
+   Formato de cada fila nueva (separada por |):
    ID|comuna|sector|titulo|tipo|m2|arriendo|minutos|como|bici|lat|lng|fuente|url            */
 (() => {
 const CFG = { maximo: 450000, minimo: 200000, fac: [-33.4981301, -70.6145412], pie: 4.8, factor: 1.25,
@@ -69,8 +70,22 @@ async function toctoc() { const out = [], avisos = [], vistos = [];
       out.push({ id, comuna: o.comuna || comunas[slug], titulo: o.titulo, tipo: d === '0' ? 'Estudio' : d ? d + 'D' : '',
         m2: m2 >= 12 && m2 <= 150 ? m2 : '', precio, lat, lng, fuente: 'TOCTOC', url }); } }
   return { filas: out.map(fila).filter(Boolean), vistos, avisos }; }
-window.extraer = async (portal) => { const r = portal === 'pi' ? await pi() : await toctoc(); window.EXTRACCION = r;
+const API = 'https://script.google.com/macros/s/AKfycbw5zRP6rYYkxe97TigxqS8hnsr9HHSaWmn5EFyOVXcy9TK1PIalIqv5pVJxhEFkys3y/exec?accion=listar';
+window.extraer = async (portal) => {
+  const [r, hoja] = await Promise.all([portal === 'pi' ? pi() : toctoc(), fetch(API, { credentials: 'omit' }).then(x => x.json())]);
+  const H = hoja.departamentos || [];
+  const conocidos = new Set(H.map(d => d.id));
+  const nuevas = [], dups = [], vistos = r.vistos.filter(id => conocidos.has(id));
+  for (const f of r.filas) { const c = f.split('|'); const id = c[0];
+    if (conocidos.has(id)) continue;
+    const precio = Number(c[6]), ll = [Number(c[10]), Number(c[11])];
+    const d = H.find(h => Math.abs(h.arriendo - precio) <= Math.max(5000, precio * 0.01) && km([h.lat, h.lng], ll) < 0.08);
+    if (d) { dups.push(id + '>' + d.id + '>' + c[13]); vistos.push(d.id); continue; }
+    nuevas.push(f); }
+  const res = { nuevas, dups, vistos: [...new Set(vistos)], avisos: r.avisos, revisados: r.filas.length, enHoja: H.length };
+  window.EXTRACCION = res;
   document.body.innerHTML = '<pre id="salida"></pre>';
-  document.getElementById('salida').textContent = 'FILAS ' + r.filas.length + '\n' + r.filas.join('\n') + '\nVISTOS ' + r.vistos.join(',') + '\nAVISOS ' + r.avisos.join('; ');
-  return 'filas ' + r.filas.length + ', vistos ' + r.vistos.length + ', avisos ' + r.avisos.length; };
+  document.getElementById('salida').textContent = 'NUEVAS ' + nuevas.length + '\n' + nuevas.join('\n') + '\nDUPLICADOS ' + dups.length + '\n' + dups.join('\n') +
+    '\nVISTOS ' + res.vistos.length + '\n' + res.vistos.join(',') + '\nAVISOS ' + (r.avisos.join('; ') || 'ninguno');
+  return 'revisados ' + r.filas.length + ', nuevas ' + nuevas.length + ', duplicados ' + dups.length + ', vistos ' + res.vistos.length + ', avisos ' + r.avisos.length; };
 })();
