@@ -119,7 +119,7 @@ body.mapmode #mapw{display:block;margin:0;border-radius:0}body.mapmode #list{dis
 <div class="bar">
 <label class="chip"><b>Zona</b><select id="fz"><option value="">Todas</option></select></label>
 <label class="chip"><b>Hasta <span id="vp">$450.000</span></b><input id="fp" type="range" min="250000" max="450000" step="10000" value="450000"></label>
-<label class="chip"><b>Máx. <span id="vt">35</span> min</b><input id="ft" type="range" min="10" max="35" step="5" value="35"></label>
+<label class="chip"><b>Máx. <span id="vt">45</span> min</b><input id="ft" type="range" min="10" max="45" step="5" value="45"></label>
 <label class="chip"><b>Súper a</b><select id="fs"><option value="9999">cualquier distancia</option><option value="300">≤ 300 m</option><option value="500">≤ 500 m</option><option value="800">≤ 800 m</option></select></label>
 <label class="chip"><b>Mostrar</b><select id="fe"><option value="activos">Sin descartados</option><option value="Nuevo">Solo nuevos</option><option value="Favorito">Favoritos</option><option value="Visitado">Visitados</option><option value="Descartado">Descartados</option><option value="todos">Todos</option></select></label>
 <label class="chip"><b>Vista</b><select id="fv"><option value="">Cualquiera</option><option value="ab">Abierta o con verde</option><option value="P">Parque o áreas verdes</option><option value="C">Ciudad o cordillera despejada</option><option value="M">Calle o ciudad a distancia media</option><option value="rev">Revisadas por fotos</option></select></label>
@@ -189,7 +189,7 @@ const mini=d=>{const S=800,W=320,H=240,sc=(H/2-14)/S;const P=ll=>{const dx=(ll[1
  const f=P(FAC);if(f[0]>-20&&f[0]<W+20&&f[1]>-20&&f[1]<H+20)s+=`<rect x="${(f[0]-7).toFixed(1)}" y="${(f[1]-7).toFixed(1)}" width="14" height="14" fill="var(--fac)" stroke="#fff" stroke-width="2"/>`;
  return s+`<path d="M${W/2} ${H/2+2}c-9-12-14-18-14-25a14 14 0 1 1 28 0c0 7-5 13-14 25z" fill="#18191b" stroke="#fff" stroke-width="2.5"/><circle cx="${W/2}" cy="${H/2-23}" r="5" fill="#fff"/></svg>`};
 const nearTxt=(d,c)=>{const x=d.near[c][0];return x?`<li><i style="background:${CAT[c][1]}"></i><span><em>${esc(x.n)}</em> · ${dm(x.d)} (${wm(x.d)} min)</span></li>`:''};
-const F={z:'',p:450000,t:35,s:9999,e:'activos',o:'tt',v:'',dd:'1'};
+const F={z:'',p:450000,t:45,s:9999,e:'activos',o:'tt',v:'',dd:'1'};
 const same=(x,y)=>Math.abs(x.lat-y.lat)<.0006&&Math.abs(x.lng-y.lng)<.0008&&hv(x.ll,y.ll)<=60&&Math.abs(x.p-y.p)<=Math.max(5000,.03*Math.max(x.p,y.p))&&(x.m&&y.m?Math.abs(x.m-y.m)<=2:x.p===y.p);
 const dedup=v=>{v.forEach(d=>d.dups=[]);if(F.dd!=='1')return v;const out=[];v.forEach(d=>{const r=out.find(r=>same(r,d));if(r)r.dups.push(d);else out.push(d)});return out};
 let VF={};fetch('vista.json').then(r=>r.json()).then(j=>{VF=j;LST.forEach(vfx);if(LST.length)render()}).catch(()=>{});
