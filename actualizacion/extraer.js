@@ -38,7 +38,7 @@ function resultadosPI(h) { let pos = -1; while ((pos = h.indexOf('"results":[', 
 async function pi() { const out = [], avisos = [], vistos = new Set();
   const comunas = { 'nunoa-metropolitana': 'Ñuñoa', 'providencia-metropolitana': 'Providencia' };
   for (const slug in comunas) { for (let desde = 1; desde <= 1000; desde += 100) {
-      const u = '/arriendo/departamento/' + slug + '/_PriceRange_' + CFG.minimo + 'CLP-' + CFG.maximo + 'CLP' + (desde > 1 ? '_Desde_' + desde : '') + '_DisplayType_M';
+      const u = '/arriendo/departamento/' + slug + '/_PriceRange_' + CFG.minimo + 'CLP-' + CFG.maximo + 'CLP' + (desde > 1 ? '_Desde_' + desde : '') + '_FURNISHED_242085_DisplayType_M';
       window.PROGRESO = 'PI ' + comunas[slug] + ' desde ' + desde; let R = []; try { R = resultadosPI(await (await fetch(u, { signal: AbortSignal.timeout(60000) })).text()); } catch (e) { avisos.push('PI ' + comunas[slug] + ': ' + e.message); break; }
       if (!R.length) break;
       for (const r of R) { const p = r.polycard, md = p.metadata; const id = 'MLC-' + String(md.id).replace(/\D/g, '');
@@ -50,7 +50,7 @@ async function pi() { const out = [], avisos = [], vistos = new Set();
         if (!precio || precio < CFG.minimo || precio > CFG.maximo || !enZona(lat, lng) || EXCL.test(titulo)) continue;
         const at = ((comp.attributes_list || {}).texts || []).join(' ');
         const dm = at.match(/(\d+)\s*dormitorio/); const mm = at.match(/(\d+)\s*m²/);
-        const tipo = /estudio|monoambiente/i.test(at + ' ' + titulo) ? 'Estudio' : dm ? dm[1] + 'D' : '';
+        const tipo = (/estudio|monoambiente/i.test(at + ' ' + titulo) ? 'Estudio' : dm ? dm[1] + 'D' : '') + ' · amoblado';
         const url = 'https://www.portalinmobiliario.com/' + String(md.url || '').replace(/^(https?:\/\/)?[^/]*\//, '').split('#')[0].split('?')[0];
         if (comp.price.prefix && /desde/i.test(comp.price.prefix.text || '')) continue; // proyectos con rango de precios
         const m2 = mm ? Number(mm[1]) : 0;
@@ -70,8 +70,9 @@ async function toctoc() { const out = [], avisos = [], vistos = [];
       const lat = Number(o.latitud), lng = Number(o.longitud);
       if (!precio || precio < CFG.minimo || precio > CFG.maximo || !enZona(lat, lng)) continue;
       if (ALZA.test(o.description || '') || EXCL.test(o.titulo || '')) continue;
+      if (!/amoblad|amueblad/i.test((o.titulo || '') + ' ' + (o.description || '')) || /sin amoblar|no amoblad/i.test((o.titulo || '') + ' ' + (o.description || ''))) continue;
       const d = (o.dormitorios || [])[0]; const m2 = Number((o.superficie || [])[0]) || '';
-      out.push({ id, comuna: o.comuna || comunas[slug], titulo: o.titulo, tipo: d === '0' ? 'Estudio' : d ? d + 'D' : '',
+      out.push({ id, comuna: o.comuna || comunas[slug], titulo: o.titulo, tipo: (d === '0' ? 'Estudio' : d ? d + 'D' : '') + ' · amoblado',
         m2: m2 >= 12 && m2 <= 150 ? m2 : '', precio, lat, lng, fuente: 'TOCTOC', url }); } }
   return { filas: out.map(fila).filter(Boolean), vistos, avisos }; }
 const API = 'https://script.google.com/macros/s/AKfycbw5zRP6rYYkxe97TigxqS8hnsr9HHSaWmn5EFyOVXcy9TK1PIalIqv5pVJxhEFkys3y/exec?accion=listar';
