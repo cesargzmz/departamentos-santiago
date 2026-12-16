@@ -8,7 +8,7 @@
    ID|comuna|sector|titulo|tipo|m2|arriendo|minutos|como|bici|lat|lng|fuente|url            */
 (() => {
 const CFG = { maximo: 550000, minimo: 200000, fac: [-33.4981301, -70.6145412], pie: 4.8, factor: 1.25,
-  bici: 15, maxMin: 45 };
+  bici: 15, maxMin: 45, cercaMin: 15, maxAnios: 8 };
 /* Estaciones: [lat, lng, minutos fijos (espera, viaje, transbordos y salida hasta la Facultad), líneas] */
 const EST = { 'Camino Agrícola': [-33.4918, -70.6175, 10, '5'], 'Carlos Valdovinos': [-33.4864, -70.6192, 12, '5'],
   'Rodrigo de Araya': [-33.477516, -70.622314, 14, '5'], 'Ñuble': [-33.46719, -70.62519, 16, '5'],
@@ -28,7 +28,8 @@ const trayecto = (lat, lng) => { const p = [lat, lng], c = CFG; let m = { min: k
   return { min: Math.round(m.min), como: m.como, bici: Math.round(km(p, c.fac) * c.factor / c.bici * 60), sector: 'Metro ' + cer }; };
 const enZona = (lat, lng) => lat < -33.41 && lat > -33.515 && lng > -70.64 && lng < -70.565;
 const limpio = s => String(s || '').replace(/[|\n\r]+/g, ' ').trim().slice(0, 60);
-const fila = o => { const t = trayecto(o.lat, o.lng); if (t.min > CFG.maxMin || /^[2-9]D/.test(o.tipo || '')) return null;
+const CERCA = ['Macul', 'San Joaquín']; /* en estas comunas solo se aceptan los que quedan junto a la Facultad */
+const fila = o => { const t = trayecto(o.lat, o.lng); if (t.min > (CERCA.includes(o.comuna) ? CFG.cercaMin : CFG.maxMin) || /^[2-9]D/.test(o.tipo || '')) return null;
   return [o.id, o.comuna, t.sector, limpio(o.titulo), o.tipo || '', o.m2 || '', o.precio, t.min, t.como, t.bici, o.lat.toFixed(6), o.lng.toFixed(6), o.fuente, o.url].join('|'); };
 function arr(h, k) { const s = h.indexOf(k); if (s < 0) return null; const i = h.indexOf('[', s); let d = 0, q = false, e = false;
   for (let j = i; j < h.length; j++) { const c = h[j]; if (q) { if (e) e = false; else if (c === '\\') e = true; else if (c === '"') q = false; continue; }
@@ -36,7 +37,7 @@ function arr(h, k) { const s = h.indexOf(k); if (s < 0) return null; const i = h
 function resultadosPI(h) { let pos = -1; while ((pos = h.indexOf('"results":[', pos + 1)) >= 0) { const R = arr(h.slice(pos), '"results":[');
     if (R && R.some(r => r && (r.polycard || r.items))) return R.flatMap(r => r.items ? r.items : [r]).filter(r => r.polycard); } return []; }
 async function pi() { const out = [], avisos = [], vistos = new Set();
-  const comunas = { 'nunoa-metropolitana': 'Ñuñoa', 'providencia-metropolitana': 'Providencia' };
+  const comunas = { 'nunoa-metropolitana': 'Ñuñoa', 'providencia-metropolitana': 'Providencia', 'macul-metropolitana': 'Macul', 'san-joaquin-metropolitana': 'San Joaquín' };
   for (const slug in comunas) { for (let desde = 1; desde <= 1000; desde += 100) {
       const u = '/arriendo/departamento/' + slug + '/_PriceRange_' + CFG.minimo + 'CLP-' + CFG.maximo + 'CLP' + (desde > 1 ? '_Desde_' + desde : '') + '_FURNISHED_242085_DisplayType_M';
       window.PROGRESO = 'PI ' + comunas[slug] + ' desde ' + desde; let R = []; try { R = resultadosPI(await (await fetch(u, { signal: AbortSignal.timeout(60000) })).text()); } catch (e) { avisos.push('PI ' + comunas[slug] + ': ' + e.message); break; }
@@ -103,13 +104,18 @@ window.extraer = async (portal, datosHoja) => {
     if (d) { dups.push(id + '>' + d.id); vistos.push(d.id); continue; }
     nuevas.push(f); }
   // Revisa la descripción de cada anuncio nuevo de Portal Inmobiliario: descarta precios que suben o promocionales
-  const descartadas = [];
+  const descartadas = [], notas = {};
   if (portal === 'pi') { const quedan = [];
     for (const f of nuevas) { const c = f.split('|'); window.PROGRESO = 'revisando descripción ' + c[0];
       try { const h = await (await fetch(c[13], { signal: AbortSignal.timeout(45000) })).text();
         const doc = new DOMParser().parseFromString(h, 'text/html');
         const desc = (doc.querySelector('.ui-pdp-description__content') || {}).textContent || '';
         if (ALZA.test(desc) || EXCL.test(desc.slice(0, 300))) { descartadas.push(c[0] + ' (precio que cambia o promoción)'); continue; }
+        const at = k => { const m = h.match(new RegExp('"id":"' + k + '","text":"([^"]*)"')); return m ? m[1] : ''; };
+        if (Number(at('Estacionamientos')) > 0) { descartadas.push(c[0] + ' (incluye estacionamiento)'); continue; }
+        if (CERCA.includes(c[1])) { const an = parseInt(at('Antigüedad'), 10), gym = at('Gimnasio') === 'Sí' || /gimnasio|\bgym/i.test(desc);
+          if (!(an >= 0 && an <= CFG.maxAnios) || !gym) { descartadas.push(c[0] + ' (junto a la Facultad pero sin edificio nuevo con gimnasio)'); continue; }
+          notas[c[0]] = 'Cerca de la Facultad · edificio de ' + an + (an === 1 ? ' año' : ' años') + ' · gimnasio · sin estacionamiento'; }
         if (/listado\.mercadolibre|no est[aá] disponible|publicaci[oó]n pausada/i.test(h.slice(0, 20000)) && !desc) { descartadas.push(c[0] + ' (ya no está publicado)'); continue; }
       } catch (e) { /* si no se pudo revisar, se conserva */ }
       quedan.push(f); }
@@ -118,7 +124,7 @@ window.extraer = async (portal, datosHoja) => {
   const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date());
   const filasHoja = nuevas.map(f => { const c = f.split('|'); const url = c[13]; const pi = c[12] === 'Portal Inmobiliario';
     return [c[0], 'Nuevo', c[1], c[2], c[3], c[4], c[5] === '' ? '' : Number(c[5]), Number(c[6]), '', '', '', Number(c[7]), c[8], Number(c[9]),
-      Number(c[10]), Number(c[11]), c[12], pi ? '=HYPERLINK("' + url + '";"Ver")' : '', '', pi ? '' : '=HYPERLINK("' + url + '";"Ver")', 1, '', "'" + hoy, "'" + hoy]; });
+      Number(c[10]), Number(c[11]), c[12], pi ? '=HYPERLINK("' + url + '";"Ver")' : '', '', pi ? '' : '=HYPERLINK("' + url + '";"Ver")', 1, notas[c[0]] || '', "'" + hoy, "'" + hoy]; });
   const res = { nuevas, filasHoja, hoy, dups, descartadas, vistos: [...new Set(vistos)], avisos: r.avisos, revisados: r.filas.length, enHoja: H.length };
   window.EXTRACCION = res;
   document.body.innerHTML = '<pre id="salida"></pre>';
