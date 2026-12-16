@@ -18,7 +18,7 @@ const EST = { 'Camino Agrícola': [-33.4918, -70.6175, 10, '5'], 'Carlos Valdovi
   'Chile España': [-33.45495, -70.59748, 30, '3 y 5'], 'Villa Frei': [-33.45462, -70.58099, 34, '3 y 5'],
   'Pedrero': [-33.508, -70.6124, 10, '5'], 'San Joaquín': [-33.4992462, -70.6158507, 0, '5'] };
 const ALZA = /primer(o)?s?\s+\d+\s+mes|primeros\s+(dos|tres|cuatro|seis|\d+)\s+mes|\d\s*primeros\s*meses|despu[eé]s\s+del?\s+\w+\s+mes|reajuste\s+mensual|\bUF\b|semestral|precio\s+promocional|valor\s+promocional|tercer mes|3er\.? mes|segundo mes|desde el \w+ mes|trimestral|cada 6 meses/i;
-const EXCL = /\[PROMO\]|promo|descuento|dscto|dcto|\d+\s*%|% off|mitad de precio|gratis|primer(os)? mes|precio especial|pieza|habitaci[oó]n|busco|oficina|local comercial|(?<!sin\s)(con\s)?estacionamiento/i;
+const EXCL = /\[PROMO\]|promo|descuento|dscto|dcto|\d+\s*%|% off|mitad de precio|gratis|primer(os)? mes|precio especial|pieza|habitaci[oó]n|busco|oficina|local comercial|(?<!sin\s)estac(ionamie\w*|\.|\s|$)|\$\s?5[6-9]\d\.\d{3}|\$\s?[6-9]\d{2}\.\d{3}/i;
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r;
   const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const trayecto = (lat, lng) => { const p = [lat, lng], c = CFG; let m = { min: km(p, c.fac) * c.factor / c.pie * 60, como: 'Caminando' };
@@ -28,7 +28,7 @@ const trayecto = (lat, lng) => { const p = [lat, lng], c = CFG; let m = { min: k
   return { min: Math.round(m.min), como: m.como, bici: Math.round(km(p, c.fac) * c.factor / c.bici * 60), sector: 'Metro ' + cer }; };
 const enZona = (lat, lng) => lat < -33.41 && lat > -33.515 && lng > -70.64 && lng < -70.565;
 const limpio = s => String(s || '').replace(/[|\n\r]+/g, ' ').trim().slice(0, 60);
-const fila = o => { const t = trayecto(o.lat, o.lng); if (t.min > CFG.maxMin) return null;
+const fila = o => { const t = trayecto(o.lat, o.lng); if (t.min > CFG.maxMin || /^[2-9]D/.test(o.tipo || '')) return null;
   return [o.id, o.comuna, t.sector, limpio(o.titulo), o.tipo || '', o.m2 || '', o.precio, t.min, t.como, t.bici, o.lat.toFixed(6), o.lng.toFixed(6), o.fuente, o.url].join('|'); };
 function arr(h, k) { const s = h.indexOf(k); if (s < 0) return null; const i = h.indexOf('[', s); let d = 0, q = false, e = false;
   for (let j = i; j < h.length; j++) { const c = h[j]; if (q) { if (e) e = false; else if (c === '\\') e = true; else if (c === '"') q = false; continue; }

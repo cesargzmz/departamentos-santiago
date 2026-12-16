@@ -8,7 +8,7 @@ Procedimiento que sigue la tarea programada cada día. Agrega a la hoja los anun
 
 ## Filtros que aplica el extractor
 
-Arriendo entre $200.000 y $550.000 en pesos (sin UF), departamentos amoblados, en Ñuñoa y Providencia, sin estacionamiento, a 45 minutos o menos de la Facultad de Educación UC (Campus San Joaquín) con el modelo de caminata más Línea 5. Excluye proyectos con precio "Desde", títulos con promociones o descuentos, y anuncios cuya descripción indica que el precio sube (UF, reajustes, primeros meses, etc.). Compara contra la hoja por ID y por duplicado de otro portal (mismo precio ±1 % a menos de 80 m).
+Arriendo entre $200.000 y $550.000 en pesos (sin UF), departamentos amoblados, de 1 dormitorio o estudio, en Ñuñoa y Providencia, sin estacionamiento, a 45 minutos o menos de la Facultad de Educación UC (Campus San Joaquín) con el modelo de caminata más Línea 5. Excluye proyectos con precio "Desde", títulos con promociones o descuentos, y anuncios cuya descripción indica que el precio sube (UF, reajustes, primeros meses, etc.). Compara contra la hoja por ID y por duplicado de otro portal (mismo precio ±1 % a menos de 80 m).
 
 ## Pasos
 
