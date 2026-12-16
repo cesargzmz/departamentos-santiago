@@ -7,23 +7,26 @@
    Formato de cada fila nueva (separada por |):
    ID|comuna|sector|titulo|tipo|m2|arriendo|minutos|como|bici|lat|lng|fuente|url            */
 (() => {
-const CFG = { maximo: 450000, minimo: 200000, fac: [-33.4981301, -70.6145412], pie: 4.8, factor: 1.25,
-  espera: 3, porEst: 2, salida: 5, transbordo: 6, bici: 15, maxMin: 35 };
-const EST = { 'Camino Agrícola': [-33.4918, -70.6175, 1], 'Carlos Valdovinos': [-33.4864, -70.6192, 2],
-  'Rodrigo de Araya': [-33.477516, -70.622314, 3], 'Ñuble': [-33.46719, -70.62519, 4],
-  'Irarrázaval': [-33.453135, -70.628929, 5], 'Estadio Nacional': [-33.4625387, -70.6065579, 4],
-  'Pedrero': [-33.508, -70.6124, 1], 'San Joaquín': [-33.4992462, -70.6158507, 0] };
+const CFG = { maximo: 550000, minimo: 200000, fac: [-33.4981301, -70.6145412], pie: 4.8, factor: 1.25,
+  bici: 15, maxMin: 45 };
+/* Estaciones: [lat, lng, minutos fijos (espera, viaje, transbordos y salida hasta la Facultad), líneas] */
+const EST = { 'Camino Agrícola': [-33.4918, -70.6175, 10, '5'], 'Carlos Valdovinos': [-33.4864, -70.6192, 12, '5'],
+  'Rodrigo de Araya': [-33.477516, -70.622314, 14, '5'], 'Ñuble': [-33.46719, -70.62519, 16, '5'],
+  'Irarrázaval': [-33.453135, -70.628929, 18, '5'], 'Santa Isabel': [-33.44695, -70.63045, 20, '5'],
+  'Estadio Nacional': [-33.46228, -70.60611, 24, '6 y 5'], 'Ñuñoa': [-33.45447, -70.60544, 26, '6 y 5'],
+  'Inés de Suárez': [-33.43888, -70.6072, 28, '6 y 5'], 'Monseñor Eyzaguirre': [-33.45316, -70.61383, 26, '3 y 5'],
+  'Chile España': [-33.45495, -70.59748, 30, '3 y 5'], 'Villa Frei': [-33.45462, -70.58099, 34, '3 y 5'],
+  'Pedrero': [-33.508, -70.6124, 10, '5'], 'San Joaquín': [-33.4992462, -70.6158507, 0, '5'] };
 const ALZA = /primer(o)?s?\s+\d+\s+mes|primeros\s+(dos|tres|cuatro|seis|\d+)\s+mes|\d\s*primeros\s*meses|despu[eé]s\s+del?\s+\w+\s+mes|reajuste\s+mensual|\bUF\b|semestral|precio\s+promocional|valor\s+promocional|tercer mes|3er\.? mes|segundo mes|desde el \w+ mes|trimestral|cada 6 meses/i;
-const EXCL = /\[PROMO\]|promo|descuento|dscto|dcto|\d+\s*%|% off|mitad de precio|gratis|primer(os)? mes|precio especial|pieza|habitaci[oó]n|busco|oficina|local comercial/i;
+const EXCL = /\[PROMO\]|promo|descuento|dscto|dcto|\d+\s*%|% off|mitad de precio|gratis|primer(os)? mes|precio especial|pieza|habitaci[oó]n|busco|oficina|local comercial|(?<!sin\s)(con\s)?estacionamiento/i;
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r;
   const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const trayecto = (lat, lng) => { const p = [lat, lng], c = CFG; let m = { min: km(p, c.fac) * c.factor / c.pie * 60, como: 'Caminando' };
-  for (const n in EST) { const s = EST[n]; if (!s[2]) continue; const pie = km(p, s) * c.factor / c.pie * 60;
-    const t = pie + c.espera + s[2] * c.porEst + (n === 'Estadio Nacional' ? c.transbordo : 0) + c.salida;
-    if (t < m.min - 1) m = { min: t, como: Math.round(pie) + ' min a pie a Metro ' + n + ', Línea ' + (n === 'Estadio Nacional' ? '6 y 5' : '5') }; }
+  for (const n in EST) { const s = EST[n]; if (!s[2]) continue; const pie = km(p, s) * c.factor / c.pie * 60; const t = pie + s[2];
+    if (t < m.min - 1) m = { min: t, como: Math.round(pie) + ' min a pie a Metro ' + n + ', Línea' + (s[3].length > 1 ? 's ' : ' ') + s[3] }; }
   const cer = Object.keys(EST).sort((a, b) => km(p, EST[a]) - km(p, EST[b]))[0];
   return { min: Math.round(m.min), como: m.como, bici: Math.round(km(p, c.fac) * c.factor / c.bici * 60), sector: 'Metro ' + cer }; };
-const enZona = (lat, lng) => lat < -33.445 && lat > -33.515 && lng > -70.64 && lng < -70.59;
+const enZona = (lat, lng) => lat < -33.41 && lat > -33.515 && lng > -70.64 && lng < -70.565;
 const limpio = s => String(s || '').replace(/[|\n\r]+/g, ' ').trim().slice(0, 60);
 const fila = o => { const t = trayecto(o.lat, o.lng); if (t.min > CFG.maxMin) return null;
   return [o.id, o.comuna, t.sector, limpio(o.titulo), o.tipo || '', o.m2 || '', o.precio, t.min, t.como, t.bici, o.lat.toFixed(6), o.lng.toFixed(6), o.fuente, o.url].join('|'); };
@@ -33,7 +36,7 @@ function arr(h, k) { const s = h.indexOf(k); if (s < 0) return null; const i = h
 function resultadosPI(h) { let pos = -1; while ((pos = h.indexOf('"results":[', pos + 1)) >= 0) { const R = arr(h.slice(pos), '"results":[');
     if (R && R.some(r => r && (r.polycard || r.items))) return R.flatMap(r => r.items ? r.items : [r]).filter(r => r.polycard); } return []; }
 async function pi() { const out = [], avisos = [], vistos = new Set();
-  const comunas = { 'nunoa-metropolitana': 'Ñuñoa', 'macul-metropolitana': 'Macul', 'san-joaquin-metropolitana': 'San Joaquín' };
+  const comunas = { 'nunoa-metropolitana': 'Ñuñoa', 'providencia-metropolitana': 'Providencia' };
   for (const slug in comunas) { for (let desde = 1; desde <= 1000; desde += 100) {
       const u = '/arriendo/departamento/' + slug + '/_PriceRange_' + CFG.minimo + 'CLP-' + CFG.maximo + 'CLP' + (desde > 1 ? '_Desde_' + desde : '') + '_DisplayType_M';
       window.PROGRESO = 'PI ' + comunas[slug] + ' desde ' + desde; let R = []; try { R = resultadosPI(await (await fetch(u, { signal: AbortSignal.timeout(60000) })).text()); } catch (e) { avisos.push('PI ' + comunas[slug] + ': ' + e.message); break; }
@@ -55,7 +58,7 @@ async function pi() { const out = [], avisos = [], vistos = new Set();
       if (R.length < 90) break; } }
   return { filas: out.map(fila).filter(Boolean), vistos: [...vistos], avisos }; }
 async function toctoc() { const out = [], avisos = [], vistos = [];
-  const comunas = { 'nunoa': 'Ñuñoa', 'macul': 'Macul', 'san-joaquin': 'San Joaquín' };
+  const comunas = { 'nunoa': 'Ñuñoa', 'providencia': 'Providencia' };
   for (const slug in comunas) { let props = [];
     try { const h = await (await fetch('/arriendo/departamento/metropolitana/' + slug)).text();
       const m = h.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); props = m ? JSON.parse(m[1]).props.pageProps.propiedades.results : [];
